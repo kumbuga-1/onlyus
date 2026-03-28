@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="only us"/>
+<meta name="theme-color" content="#0a0a0c"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
+<title>only us 🖤</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0c;--surface:rgba(17,17,20,0.82);--surface2:#18181d;
+  --border:rgba(255,255,255,0.07);--accent:#c9a96e;--accent2:#e8c99a;
+  --text:#e8e4dc;--muted:rgba(232,228,220,0.45);--online:#7ecb8f;
+  --bubble-me:linear-gradient(135deg,#2a2018,#1e1810);
+  --bubble-her:linear-gradient(135deg,#1c1c28,#141420);
+  --danger:#e87070;--shadow:rgba(0,0,0,0.7);
+  --header-bg:rgba(10,10,12,0.92);--input-bg:rgba(10,10,12,0.92);
+  --tick-sent:rgba(232,228,220,0.4);--tick-read:#4fc3f7;
+}
+body{background:var(--bg);font-family:'DM Mono',monospace;color:var(--text);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+#chatBg{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center;background-repeat:no-repeat;transition:opacity .4s}
+#chatBg::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,0.55)}
+.screen{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);overflow-y:auto}
+.screen.hidden{display:none}
+.card{background:rgba(17,17,20,0.95);border:1px solid var(--border);border-radius:24px;padding:32px 28px;width:100%;max-width:420px;box-shadow:0 40px 80px var(--shadow);animation:fadeUp .5s cubic-bezier(.16,1,.3,1) both;backdrop-filter:blur(20px)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.card-title{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300;letter-spacing:.1em;color:var(--accent);margin-bottom:4px}
+.card-sub{font-size:10px;letter-spacing:.15em;color:var(--muted);margin-bottom:24px;text-transform:uppercase}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.field input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:11px 14px;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;outline:none;transition:border-color .2s}
+.field input:focus{border-color:rgba(201,169,110,.4)}
+.field input::placeholder{color:var(--muted)}
+.primary-btn{width:100%;padding:13px;background:linear-gradient(135deg,#c9a96e,#a07840);border:none;border-radius:12px;color:#0a0a0c;font-family:'DM Mono',monospace;font-size:12px;letter-spacing:.1em;cursor:pointer;transition:all .2s;margin-top:4px}
+.primary-btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(201,169,110,.3)}
+.primary-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.err-msg{font-size:11px;color:var(--danger);letter-spacing:.05em;margin-top:8px;min-height:16px}
+.ok-msg{font-size:11px;color:var(--online);letter-spacing:.05em;margin-top:8px;min-height:16px}
+.switch-link{font-size:10px;color:var(--muted);text-align:center;margin-top:14px;letter-spacing:.08em}
+.switch-link a{color:var(--accent);cursor:pointer;text-decoration:none}
+.hint-box{margin-top:18px;padding:12px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;font-size:9px;color:var(--muted);line-height:1.9;letter-spacing:.04em}
+.hint-box code{color:var(--accent);font-size:8.5px}
+#app{display:none;flex-direction:column;height:100dvh;overflow:hidden;position:relative;z-index:1}
+.conn-banner{background:rgba(232,112,112,.1);border-bottom:1px solid rgba(232,112,112,.2);padding:5px 16px;font-size:10px;letter-spacing:.1em;color:var(--danger);text-align:center;display:none;position:relative;z-index:10}
+.conn-banner.visible{display:block}
+
+/* ── QUOTE BAR ── */
+.quote-bar{padding:8px 16px;background:rgba(201,169,110,.05);border-bottom:1px solid rgba(201,169,110,.1);font-size:11px;color:var(--accent);letter-spacing:.06em;font-style:italic;text-align:center;position:relative;z-index:10;cursor:pointer;transition:opacity .2s}
+.quote-bar:hover{opacity:.8}
+
+.header{padding:10px 16px;border-bottom:1px solid var(--border);background:var(--header-bg);backdrop-filter:blur(24px);display:flex;align-items:center;gap:12px;flex-shrink:0;position:relative;z-index:10}
+.partner-avatar-wrap{position:relative;flex-shrink:0;cursor:pointer}
+.partner-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);box-shadow:0 0 14px rgba(201,169,110,.2);background:linear-gradient(135deg,#2a1f10,#1a1530);display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--accent);overflow:hidden}
+.partner-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.online-dot{position:absolute;bottom:2px;right:2px;width:11px;height:11px;border-radius:50%;background:var(--online);border:2px solid var(--bg);box-shadow:0 0 6px rgba(126,203,143,.7);animation:pulseDot 2s ease-in-out infinite;transition:background .4s}
+.online-dot.offline{background:#555;box-shadow:none;animation:none}
+@keyframes pulseDot{0%,100%{box-shadow:0 0 4px rgba(126,203,143,.5)}50%{box-shadow:0 0 12px rgba(126,203,143,.9)}}
+.header-info{flex:1;min-width:0}
+.header-name{font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:300;letter-spacing:.12em;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.header-status{font-size:9px;letter-spacing:.1em;color:var(--muted);margin-top:1px;transition:color .4s}
+.header-status.online{color:var(--online)}
+.header-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.user-badge{background:rgba(201,169,110,.1);border:1px solid rgba(201,169,110,.2);border-radius:20px;padding:3px 9px;font-size:10px;letter-spacing:.08em;color:var(--accent)}
+.hdr-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:5px;transition:color .2s;border-radius:8px;line-height:1}
+.hdr-btn:hover{color:var(--accent)}
+.hdr-btn.danger:hover{color:var(--danger)}
+
+.messages{flex:1;overflow-y:auto;padding:14px 12px 8px;display:flex;flex-direction:column;gap:2px;scroll-behavior:smooth;position:relative;z-index:1}
+.messages::-webkit-scrollbar{width:3px}
+.messages::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px}
+.date-chip{display:flex;justify-content:center;margin:10px 0}
+.date-chip span{background:rgba(0,0,0,.45);backdrop-filter:blur(10px);border:1px solid var(--border);border-radius:20px;padding:3px 12px;font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+
+.msg-row{display:flex;align-items:flex-end;gap:6px;padding:1px 0;animation:msgIn .25s cubic-bezier(.16,1,.3,1) both;position:relative}
+.msg-row.deleting{animation:msgOut .2s ease forwards}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes msgOut{to{opacity:0;transform:scale(.95)}}
+.msg-row.me{flex-direction:row-reverse}
+.msg-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(201,169,110,.3);background:linear-gradient(135deg,#1a1530,#2a1f10);display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:11px;color:var(--accent);flex-shrink:0;margin-bottom:2px;overflow:hidden}
+.msg-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.msg-avatar.hidden{visibility:hidden}
+.bubble-group{display:flex;flex-direction:column;gap:2px;max-width:72%}
+.msg-row.me .bubble-group{align-items:flex-end}
+.msg-row.her .bubble-group{align-items:flex-start}
+.bubble-wrap{position:relative;display:flex;align-items:center;gap:5px}
+.msg-row.me .bubble-wrap{flex-direction:row-reverse}
+.bubble{padding:9px 13px;border-radius:18px;font-size:13.5px;line-height:1.55;word-break:break-word;transition:transform .12s;cursor:pointer;position:relative;max-width:100%}
+.bubble:active{transform:scale(.98)}
+.msg-row.me .bubble{background:linear-gradient(135deg,#2e2110,#241a0c);border:1px solid rgba(201,169,110,.18);border-bottom-right-radius:4px;color:var(--accent2)}
+.msg-row.her .bubble{background:linear-gradient(135deg,#1e1e2e,#161624);border:1px solid rgba(255,255,255,.07);border-bottom-left-radius:4px;color:var(--text)}
+/* Forwarded message style */
+.bubble.forwarded-me{background:linear-gradient(135deg,#1a2e10,#122408)!important;border:1px solid rgba(126,203,143,.25)!important;border-left:3px solid rgba(126,203,143,.6)!important}
+.bubble.forwarded-her{background:linear-gradient(135deg,#1e2e1e,#141e14)!important;border:1px solid rgba(126,203,143,.2)!important;border-left:3px solid rgba(126,203,143,.5)!important}
+.fwd-label{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:rgba(126,203,143,.7);margin-bottom:4px;display:block}
+.bubble.edited-flash{animation:editFlash .4s ease}
+@keyframes editFlash{0%,100%{opacity:1}50%{opacity:.4}}
+.bubble-time{display:flex;align-items:center;gap:4px;float:right;margin-left:8px;margin-top:2px;font-size:10px;color:rgba(232,228,220,.35);line-height:1;white-space:nowrap}
+.msg-row.me .bubble-time{color:rgba(201,169,110,.45)}
+.ticks{font-size:13px;line-height:1;letter-spacing:-2px;color:var(--tick-sent);transition:color .3s}
+.ticks.read{color:var(--tick-read)}
+.edited-label{font-size:9px;font-style:italic;opacity:.5;margin-right:3px}
+
+/* ── MESSAGE ACTIONS (hover) — now ANY message can be deleted ── */
+.msg-actions{display:flex;gap:2px;opacity:0;transition:opacity .15s;flex-shrink:0}
+.bubble-wrap:hover .msg-actions{opacity:1}
+.msg-action-btn{width:24px;height:24px;border-radius:50%;border:1px solid var(--border);background:rgba(17,17,20,.8);backdrop-filter:blur(8px);color:var(--muted);font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.msg-action-btn:hover{border-color:var(--accent);color:var(--accent)}
+.msg-action-btn.del:hover{border-color:var(--danger);color:var(--danger)}
+
+.img-preview{max-width:240px;max-height:220px;border-radius:12px;display:block;cursor:pointer;transition:opacity .2s;object-fit:cover;width:100%}
+.img-preview:hover{opacity:.9}
+.video-preview{max-width:240px;border-radius:12px;display:block;width:100%;outline:none}
+.doc-bubble{display:flex;align-items:center;gap:10px;padding:2px 0}
+.doc-icon{font-size:22px;flex-shrink:0}
+.doc-info{flex:1;min-width:0}
+.doc-name{font-size:11px;color:var(--accent2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.doc-size{font-size:9px;color:var(--muted);margin-top:2px}
+.doc-dl{font-size:10px;color:var(--accent);text-decoration:none;padding:4px 10px;border:1px solid rgba(201,169,110,.3);border-radius:20px;transition:all .2s;white-space:nowrap}
+.doc-dl:hover{background:rgba(201,169,110,.1)}
+.voice-bubble{display:flex;align-items:center;gap:10px;padding:2px 0;min-width:180px}
+.play-btn{width:30px;height:30px;border-radius:50%;border:1px solid rgba(201,169,110,.4);background:rgba(201,169,110,.08);color:var(--accent);font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+.play-btn:hover{background:rgba(201,169,110,.18)}
+.voice-wave{flex:1;height:26px;display:flex;align-items:center;gap:2px}
+.voice-wave span{display:inline-block;width:3px;background:rgba(201,169,110,.35);border-radius:2px}
+.voice-dur{font-size:10px;color:var(--muted);flex-shrink:0}
+.reactions{display:flex;gap:3px;flex-wrap:wrap;margin-top:2px}
+.reaction-badge{background:rgba(17,17,20,.7);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:20px;padding:2px 7px;font-size:11px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:2px}
+.reaction-badge span{font-size:9px;color:var(--muted)}
+.reaction-badge:hover{border-color:var(--accent);transform:scale(1.08)}
+.upload-progress{display:flex;align-items:center;gap:10px;padding:8px 13px;border-radius:18px;background:rgba(17,17,20,.8);border:1px solid var(--border);font-size:11px;color:var(--muted);animation:msgIn .3s both}
+.progress-bar-wrap{flex:1;height:2px;background:var(--border);border-radius:2px;overflow:hidden}
+.progress-bar{height:100%;background:var(--accent);border-radius:2px;transition:width .2s;width:0%}
+.typing-bar{padding:0 12px 6px;height:24px;display:flex;align-items:center;gap:8px;opacity:0;transition:opacity .3s;flex-shrink:0;position:relative;z-index:1}
+.typing-bar.visible{opacity:1}
+.typing-dots{display:flex;gap:3px}
+.typing-dots span{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:bounce 1.2s ease-in-out infinite}
+.typing-dots span:nth-child(2){animation-delay:.2s}
+.typing-dots span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-6px);opacity:1}}
+.typing-text{font-size:10px;color:var(--muted);letter-spacing:.1em;font-style:italic}
+.reaction-popup{position:fixed;background:rgba(17,17,20,.95);backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:30px;padding:7px 12px;display:flex;gap:8px;z-index:300;box-shadow:0 10px 40px var(--shadow);opacity:0;transform:scale(.9);pointer-events:none;transition:all .18s cubic-bezier(.16,1,.3,1)}
+.reaction-popup.open{opacity:1;transform:scale(1);pointer-events:all}
+.react-btn{font-size:18px;cursor:pointer;border:none;background:none;transition:transform .15s}
+.react-btn:hover{transform:scale(1.3)}
+.emoji-picker{position:absolute;bottom:70px;left:14px;background:rgba(17,17,20,.97);backdrop-filter:blur(24px);border:1px solid var(--border);border-radius:16px;padding:12px;display:flex;gap:7px;flex-wrap:wrap;max-width:270px;z-index:100;box-shadow:0 20px 60px var(--shadow);opacity:0;transform:translateY(8px) scale(.95);pointer-events:none;transition:all .18s cubic-bezier(.16,1,.3,1)}
+.emoji-picker.open{opacity:1;transform:translateY(0) scale(1);pointer-events:all}
+.ep-btn{font-size:19px;cursor:pointer;border:none;background:none;transition:transform .15s;border-radius:6px;padding:2px}
+.ep-btn:hover{transform:scale(1.2);background:var(--surface2)}
+.attach-menu{position:absolute;bottom:70px;left:54px;background:rgba(17,17,20,.97);backdrop-filter:blur(24px);border:1px solid var(--border);border-radius:16px;padding:6px;display:flex;flex-direction:column;gap:1px;z-index:100;box-shadow:0 20px 60px var(--shadow);opacity:0;transform:translateY(8px) scale(.95);pointer-events:none;transition:all .18s cubic-bezier(.16,1,.3,1);min-width:155px}
+.attach-menu.open{opacity:1;transform:translateY(0) scale(1);pointer-events:all}
+.attach-opt{display:flex;align-items:center;gap:9px;padding:9px 13px;border-radius:10px;cursor:pointer;font-size:12px;letter-spacing:.05em;color:var(--muted);transition:all .15s;border:none;background:none;width:100%;text-align:left}
+.attach-opt:hover{background:var(--surface2);color:var(--text)}
+.attach-opt span{font-size:17px}
+.edit-bar{display:none;align-items:center;gap:8px;padding:7px 14px;background:rgba(201,169,110,.05);border-top:1px solid rgba(201,169,110,.12);font-size:11px;color:var(--accent);letter-spacing:.08em;flex-shrink:0;position:relative;z-index:10}
+.edit-bar.visible{display:flex}
+.edit-cancel{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:0 4px;transition:color .2s;margin-left:auto}
+.edit-cancel:hover{color:var(--danger)}
+.input-area{position:relative;padding:8px 10px;border-top:1px solid var(--border);background:var(--input-bg);backdrop-filter:blur(24px);display:flex;align-items:center;gap:7px;flex-shrink:0;z-index:10}
+.icon-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--muted);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.icon-btn:hover,.icon-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(201,169,110,.08)}
+.input-wrap{flex:1;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:22px;padding:8px 14px;display:flex;align-items:center;transition:border-color .2s}
+.input-wrap:focus-within{border-color:rgba(201,169,110,.35)}
+.msg-input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'DM Mono',monospace;font-size:13px;resize:none;max-height:100px;line-height:1.5}
+.msg-input::placeholder{color:var(--muted);font-style:italic}
+.msg-input:disabled{opacity:.4}
+.record-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--muted);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0;user-select:none;-webkit-user-select:none}
+.record-btn.recording{border-color:var(--danger);color:var(--danger);animation:recPulse 1s ease-in-out infinite}
+@keyframes recPulse{0%,100%{box-shadow:0 0 0 0 rgba(232,112,112,.4)}50%{box-shadow:0 0 0 8px rgba(232,112,112,0)}}
+.send-btn{width:36px;height:36px;border-radius:50%;border:none;background:linear-gradient(135deg,#c9a96e,#a07840);color:#0a0a0c;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0;box-shadow:0 4px 14px rgba(201,169,110,.3)}
+.send-btn:hover{transform:scale(1.08)}
+.send-btn:active{transform:scale(.94)}
+.send-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+/* ── FORWARD MODAL ── */
+.forward-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);z-index:400;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.forward-modal.open{opacity:1;pointer-events:all}
+.forward-sheet{background:rgba(17,17,20,.98);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:20px;width:100%;max-width:480px;transform:translateY(20px);transition:transform .3s cubic-bezier(.16,1,.3,1)}
+.forward-modal.open .forward-sheet{transform:translateY(0)}
+.forward-title{font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:300;letter-spacing:.1em;color:var(--accent);margin-bottom:4px}
+.forward-sub{font-size:10px;letter-spacing:.12em;color:var(--muted);margin-bottom:16px;text-transform:uppercase}
+.forward-preview{background:rgba(201,169,110,.05);border:1px solid rgba(201,169,110,.15);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:12px;color:var(--muted);font-style:italic;max-height:80px;overflow:hidden;text-overflow:ellipsis}
+.forward-caption{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:12px;padding:10px 14px;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;outline:none;margin-bottom:12px;resize:none;transition:border-color .2s}
+.forward-caption:focus{border-color:rgba(201,169,110,.4)}
+.forward-btns{display:flex;gap:8px}
+.forward-btn{flex:1;padding:11px;border-radius:12px;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.08em;cursor:pointer;transition:all .2s;border:1px solid var(--border)}
+.forward-btn.send{background:linear-gradient(135deg,#c9a96e,#a07840);color:#0a0a0c;border:none}
+.forward-btn.send:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(201,169,110,.3)}
+.forward-btn.cancel{background:transparent;color:var(--muted)}
+.forward-btn.cancel:hover{border-color:var(--danger);color:var(--danger)}
+
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:500;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.lightbox.open{opacity:1;pointer-events:all}
+.lightbox img,.lightbox video{max-width:92vw;max-height:88vh;border-radius:12px;object-fit:contain}
+.lightbox-close{position:absolute;top:18px;right:20px;font-size:22px;color:#aaa;cursor:pointer;background:none;border:none}
+
+/* ── GALLERY ── */
+.gallery-panel{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;background:rgba(0,0,0,.92);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .2s}
+.gallery-panel.open{opacity:1;pointer-events:all}
+.gallery-header{padding:16px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)}
+.gallery-title{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:300;letter-spacing:.12em;color:var(--accent);flex:1}
+.gallery-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:20px;transition:color .2s}
+.gallery-close:hover{color:var(--danger)}
+.gallery-grid{flex:1;overflow-y:auto;padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.gallery-item{aspect-ratio:1;border-radius:8px;overflow:hidden;cursor:pointer;background:var(--surface2)}
+.gallery-item img,.gallery-item video{width:100%;height:100%;object-fit:cover;transition:opacity .2s}
+.gallery-item:hover img,.gallery-item:hover video{opacity:.8}
+.gallery-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;opacity:.3;padding:60px 0;font-size:11px;letter-spacing:.15em;color:var(--muted)}
+
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:.3}
+.empty-state .big-icon{font-size:40px}
+.empty-state p{font-size:11px;letter-spacing:.15em;color:var(--muted)}
+.float-heart{position:fixed;font-size:20px;pointer-events:none;z-index:999;animation:floatUp 1.4s ease-out forwards}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-120px) scale(.4)}}
+
+/* ── SETTINGS ── */
+.settings-panel{position:fixed;inset:0;z-index:400;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .2s}
+.settings-panel.open{opacity:1;pointer-events:all}
+.settings-sheet{background:#111114;border:1px solid var(--border);border-radius:24px 24px 0 0;padding:24px 24px 32px;width:100%;max-width:480px;transform:translateY(20px);transition:transform .3s cubic-bezier(.16,1,.3,1);overflow-y:auto;max-height:85dvh}
+.settings-panel.open .settings-sheet{transform:translateY(0)}
+.settings-title{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:300;letter-spacing:.12em;color:var(--accent);margin-bottom:20px}
+.settings-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--border)}
+.settings-row:last-child{border-bottom:none}
+.settings-label{font-size:12px;letter-spacing:.08em;color:var(--text)}
+.settings-sub{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.05em}
+.settings-btn{padding:8px 16px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:11px;cursor:pointer;transition:all .2s;letter-spacing:.06em;white-space:nowrap}
+.settings-btn:hover{border-color:var(--accent);color:var(--accent)}
+.settings-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:20px;float:right;margin-top:-4px;transition:color .2s}
+.settings-close:hover{color:var(--danger)}
+.bg-preview{width:52px;height:52px;border-radius:10px;object-fit:cover;border:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:20px;overflow:hidden;flex-shrink:0}
+.bg-preview img{width:100%;height:100%;object-fit:cover}
+
+/* ── PUSH NOTIFICATION BANNER ── */
+.notif-banner{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:600;background:rgba(17,17,20,.97);backdrop-filter:blur(20px);border:1px solid var(--accent);border-radius:16px;padding:10px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 40px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.16,1,.3,1);max-width:340px;width:90%}
+.notif-banner.show{opacity:1;pointer-events:all}
+.notif-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#2a1f10,#1a1530);border:1px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;overflow:hidden}
+.notif-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.notif-body{flex:1;min-width:0}
+.notif-name{font-size:11px;color:var(--accent);letter-spacing:.08em;margin-bottom:2px}
+.notif-text{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notif-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px}
+
+input[type=file]{display:none}
+
+/* Reply message styles */
+.reply-preview {
+  background: rgba(201, 169, 110, 0.08);
+  border-left: 3px solid var(--accent);
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  font-size: 11px;
+  position: relative;
+}
+
+.reply-preview .reply-sender {
+  color: var(--accent);
+  font-weight: bold;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  margin-bottom: 3px;
+  display: block;
+}
+
+.reply-preview .reply-content {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+.reply-preview .reply-content img,
+.reply-preview .reply-content video {
+  max-width: 40px;
+  max-height: 40px;
+  border-radius: 6px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.reply-preview .reply-file-icon {
+  font-size: 16px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.msg-row.me .reply-preview {
+  background: rgba(201, 169, 110, 0.12);
+  border-left-color: var(--accent2);
+}
+
+.msg-row.her .reply-preview {
+  background: rgba(255, 255, 255, 0.05);
+  border-left-color: var(--accent);
+}
+
+/* Reply indicator in input area */
+.reply-bar {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: rgba(201, 169, 110, 0.05);
+  border-top: 1px solid rgba(201, 169, 110, 0.12);
+  border-bottom: 1px solid rgba(201, 169, 110, 0.12);
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+
+.reply-bar.visible {
+  display: flex;
+}
+
+.reply-preview-mini {
+  flex: 1;
+  background: rgba(201, 169, 110, 0.08);
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply-cancel {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0 4px;
+  transition: color 0.2s;
+}
+
+.reply-cancel:hover {
+  color: var(--danger);
+}
+
+/* Highlight message being replied to */
+.msg-row.highlight-reply {
+  animation: highlightPulse 1s ease;
+}
+
+@keyframes highlightPulse {
+  0%, 100% {
+    background: transparent;
+  }
+  50% {
+    background: rgba(201, 169, 110, 0.2);
+    box-shadow: 0 0 0 2px rgba(201, 169, 110, 0.3);
+  }
+}
+</style>
+</head>
+<body>
+<div id="chatBg"></div>
+
+<!-- SETUP -->
+<div class="screen" id="setupScreen">
+  <div class="card">
+    <div class="card-title">only us 🖤</div>
+    <div class="card-sub">connect supabase to begin</div>
+    <div class="field"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co" autocomplete="off"/></div>
+    <div class="field"><label>Supabase Anon Key</label><input id="sbKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6Ikp..." autocomplete="off"/></div>
+    <button class="primary-btn" onclick="saveConfig()">continue →</button>
+    <div class="err-msg" id="setupErr"></div>
+    <div class="hint-box">
+      <b>SQL → Supabase SQL Editor:</b><br><br>
+      <code>
+        create table messages (id bigint generated always as identity primary key, sender text not null, text text, file_url text, file_type text, file_name text, file_size bigint, reactions jsonb default '{}'::jsonb, read_by jsonb default '[]'::jsonb, edited boolean default false, deleted boolean default false, created_at timestamptz default now());<br>
+        alter table messages enable row level security;<br>
+        create policy "auth only" on messages for all using (auth.role()='authenticated') with check (auth.role()='authenticated');<br>
+        alter publication supabase_realtime add table messages;
+      </code><br><br>
+      Storage: private bucket <b>chat-files</b>, authenticated SELECT+INSERT policy.<br>
+      Auth: <b>Email Confirmations OFF</b>.
+    </div>
+  </div>
+</div>
+
+<!-- AUTH -->
+<div class="screen hidden" id="authScreen">
+  <div class="card">
+    <div class="card-title" id="authTitle">welcome back 🖤</div>
+    <div class="card-sub" id="authSub">sign in to your space</div>
+    <div class="field"><label>Email</label><input id="authEmail" type="email" placeholder="you@email.com" autocomplete="email"/></div>
+    <div class="field"><label>Password</label><input id="authPassword" type="password" placeholder="••••••••" autocomplete="current-password"/></div>
+    <button class="primary-btn" id="authBtn" onclick="handleAuth()">sign in 🖤</button>
+    <div class="err-msg" id="authErr"></div>
+    <div class="ok-msg" id="authOk"></div>
+    <div class="switch-link" id="switchLink">no account? <a onclick="toggleAuthMode()">create one</a></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="conn-banner" id="connBanner">⚠ reconnecting...</div>
+  <div class="quote-bar" id="quoteBar" onclick="refreshQuote()" title="tap for new quote">💌 loading...</div>
+
+  <header class="header">
+    <div class="partner-avatar-wrap" onclick="openSettings()">
+      <div class="partner-avatar" id="partnerAvatar">?</div>
+      <div class="online-dot offline" id="onlineDot"></div>
+    </div>
+    <div class="header-info">
+      <div class="header-name" id="partnerNameEl">—</div>
+      <div class="header-status" id="statusText">connecting...</div>
+    </div>
+    <div class="header-right">
+      <div class="user-badge" id="myBadge">me</div>
+      <button class="hdr-btn" onclick="openGallery()" title="gallery">🖼️</button>
+      <button class="hdr-btn" onclick="openSettings()" title="settings">⚙️</button>
+      <button class="hdr-btn danger" onclick="logout()" title="sign out">✕</button>
+    </div>
+  </header>
+
+  <div class="messages" id="messages">
+    <div class="empty-state" id="emptyState"><div class="big-icon">🖤</div><p>say the first word...</p></div>
+  </div>
+
+  <div class="typing-bar" id="typingBar">
+    <div class="typing-dots"><span></span><span></span><span></span></div>
+    <div class="typing-text" id="typingText">typing...</div>
+  </div>
+
+<div class="reaction-popup" id="reactionPopup">
+  <button class="react-btn" onclick="submitReaction('🖤')">🖤</button>
+  <button class="react-btn" onclick="submitReaction('❤️')">❤️</button>
+  <button class="react-btn" onclick="submitReaction('💋')">💋</button>
+  <button class="react-btn" onclick="submitReaction('😘')">😘</button>
+  <button class="react-btn" onclick="submitReaction('🥰')">🥰</button>
+  <button class="react-btn" onclick="submitReaction('✨')">✨</button>
+  <button class="react-btn" onclick="submitReaction('🔥')">🔥</button>
+  <button class="react-btn" onclick="submitReaction('🥺')">🥺</button>
+  <button class="react-btn" onclick="submitReaction('💕')">💕</button>
+  <button class="react-btn" onclick="submitReaction('💞')">💞</button>
+  <button class="react-btn" onclick="submitReaction('💖')">💖</button>
+  <button class="react-btn" onclick="submitReaction('💗')">💗</button>
+  <button class="react-btn" onclick="submitReaction('🫶')">🫶</button>
+  <button class="react-btn" onclick="submitReaction('🌹')">🌹</button>
+  <button class="react-btn" onclick="submitReaction('🦋')">🦋</button>
+  <button class="react-btn" onclick="submitReaction('😭')">😭</button>
+  <button class="react-btn" onclick="submitReaction('😊')">😊</button>
+</div>
+  <div class="emoji-picker" id="emojiPicker"></div>
+
+  <div class="attach-menu" id="attachMenu">
+    <button class="attach-opt" onclick="triggerFile('image')"><span>🖼️</span> Image / GIF</button>
+    <button class="attach-opt" onclick="triggerFile('video')"><span>🎥</span> Video</button>
+    <button class="attach-opt" onclick="triggerFile('doc')"><span>📄</span> Document</button>
+  </div>
+
+  <input type="file" id="fileImage" accept="image/*,image/gif" onchange="uploadFile(this,'image')"/>
+  <input type="file" id="fileVideo" accept="video/*" onchange="uploadFile(this,'video')"/>
+  <input type="file" id="fileDoc" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip" onchange="uploadFile(this,'doc')"/>
+  <input type="file" id="fileBg" accept="image/*" onchange="setBgPhoto(this)"/>
+  <input type="file" id="filePartnerAvatar" accept="image/*" onchange="setPartnerAvatar(this)"/>
+  <input type="file" id="fileMyAvatar" accept="image/*" onchange="setMyAvatar(this)"/>
+
+  <div class="edit-bar" id="editBar">
+    <span>✏️ editing</span>
+    <button class="edit-cancel" onclick="cancelEdit()">✕</button>
+  </div>
+
+<!-- Reply bar -->
+<div class="reply-bar" id="replyBar">
+  <span>💬 replying to</span>
+  <div class="reply-preview-mini" id="replyPreviewMini"></div>
+  <button class="reply-cancel" onclick="cancelReply()">✕</button>
+</div>
+
+  <div class="input-area">
+    <button class="icon-btn" id="emojiToggle" onclick="toggleEmoji()">☺</button>
+    <button class="icon-btn" id="attachToggle" onclick="toggleAttach()">📎</button>
+    <div class="input-wrap">
+      <textarea class="msg-input" id="msgInput" rows="1" placeholder="message..." disabled></textarea>
+    </div>
+    <button class="record-btn" id="recordBtn"
+      onmousedown="startRecording()" onmouseup="stopRecording()"
+      ontouchstart="startRecording(event)" ontouchend="stopRecording()"
+      title="hold to record">🎙️</button>
+    <button class="send-btn" id="sendBtn" onclick="handleSend()" disabled>➤</button>
+  </div>
+</div>
+
+<!-- GALLERY PANEL -->
+<div class="gallery-panel" id="galleryPanel">
+  <div class="gallery-header">
+    <div class="gallery-title">our photos 🖼️</div>
+    <button class="gallery-close" onclick="closeGallery()">✕</button>
+  </div>
+  <div class="gallery-grid" id="galleryGrid">
+    <div class="gallery-empty"><div style="font-size:36px">🖼️</div><div>no photos yet</div></div>
+  </div>
+</div>
+
+<!-- SETTINGS PANEL -->
+<!-- SETTINGS PANEL -->
+<div class="settings-panel" id="settingsPanel" onclick="closeSettingsOutside(event)">
+  <div class="settings-sheet">
+    <button class="settings-close" onclick="closeSettings()">✕</button>
+    <div class="settings-title">settings 🖤</div>
+    <div class="settings-row">
+      <div class="bg-preview" id="bgPreview">🖼️</div>
+      <div style="flex:1"><div class="settings-label">Chat background</div><div class="settings-sub">Syncs to both devices</div></div>
+      <button class="settings-btn" onclick="document.getElementById('fileBg').click()">upload</button>
+      <button class="settings-btn" onclick="removeBg()" style="margin-left:4px">remove</button>
+    </div>
+    <div class="settings-row">
+      <div class="bg-preview" id="partnerAvatarPreview">👩</div>
+      <div style="flex:1"><div class="settings-label">Her profile photo</div><div class="settings-sub">Syncs to both devices</div></div>
+      <button class="settings-btn" onclick="document.getElementById('filePartnerAvatar').click()">upload</button>
+    </div>
+    <div class="settings-row">
+      <div class="bg-preview" id="myAvatarPreview">🧑</div>
+      <div style="flex:1"><div class="settings-label">Your profile photo</div><div class="settings-sub">Syncs to both devices</div></div>
+      <button class="settings-btn" onclick="document.getElementById('fileMyAvatar').click()">upload</button>
+    </div>
+    <div class="settings-row">
+      <div style="font-size:20px">🔔</div>
+      <div style="flex:1"><div class="settings-label">Push notifications</div><div class="settings-sub" id="notifStatusLabel">not enabled</div></div>
+      <button class="settings-btn" onclick="requestNotifPermission()">enable</button>
+    </div>
+    <div class="settings-row">
+      <div style="font-size:20px">🌓</div>
+      <div style="flex:1"><div class="settings-label">Theme</div><div class="settings-sub" id="themeSubLabel">currently dark</div></div>
+      <button class="settings-btn" onclick="toggleTheme()">toggle</button>
+    </div>
+    <div class="settings-row">
+      <div style="font-size:20px">🗑️</div>
+      <div style="flex:1">
+        <div class="settings-label">Clear entire chat</div>
+        <div class="settings-sub">delete all messages for both of you</div>
+      </div>
+      <button class="settings-btn" onclick="clearAllChat()" style="border-color: var(--danger); color: var(--danger);">clear all</button>
+    </div>
+  </div>
+</div>
+
+<!-- NOTIFICATION BANNER -->
+<div class="notif-banner" id="notifBanner">
+  <div class="notif-avatar" id="notifAvatar">?</div>
+  <div class="notif-body">
+    <div class="notif-name" id="notifName">—</div>
+    <div class="notif-text" id="notifText">—</div>
+  </div>
+  <button class="notif-close" onclick="hideNotifBanner()">✕</button>
+</div>
+
+<!-- FORWARD MODAL -->
+<div class="forward-modal" id="forwardModal" onclick="closeForwardOutside(event)">
+  <div class="forward-sheet">
+    <div class="forward-title">↪️ reshare message</div>
+    <div class="forward-sub">this will be forwarded as a new message</div>
+    <div class="forward-preview" id="forwardPreview">—</div>
+    <div class="forward-btns">
+      <button class="forward-btn cancel" onclick="closeForward()">cancel</button>
+      <button class="forward-btn send" onclick="sendForward()">↪️ reshare</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <div id="lightboxContent"></div>
+</div>
+
+<script>
+// ═══ STATE ═══
+let sb,myEmail,myUsername,partnerUsername='—';
+let activeReactionId=null,typingChannel=null,typingHideTimer;
+let renderedIds=new Set(),isSignUp=false;
+let mediaRecorder=null,audioChunks=[],isRecording=false;
+let editingId=null;
+const voicePlayers={};
+let notifTimer=null;
+let galleryMessages=[];
+
+const EMOJIS=['🖤','💋','🌙','✨','🥀','🫦','💫','😘','🤍','💌','🫶','🌹','💎','🍷','😈','🫀','🌸','🕯️','🦋','🔥'];
+const QUOTES = [
+  // Classic Romantic
+  '💌 "you are my today and all of my tomorrows."',
+  '🖤 "i fell in love the way you fall asleep — slowly, and then all at once."',
+  '🌙 "whatever our souls are made of, yours and mine are the same."',
+  '✨ "i choose you. and i\'ll choose you over and over again."',
+  '🥀 "in all the world, there is no heart for me like yours."',
+  '💋 "you are the finest, loveliest, tenderest person i have ever known."',
+  '🌹 "i love you not only for what you are, but for what i am with you."',
+  '🕯️ "come live in my heart, and pay no rent."',
+  '💎 "you are the last thought in my mind before i drift off to sleep."',
+  '🫶 "loving you is the most natural thing i\'ve ever done."',
+  
+  // Deep & Poetic
+  '❤️ "i carry your heart with me (i carry it in my heart)."',
+  '💕 "you have bewitched me, body and soul."',
+  '🌟 "i wish you to know that you have been the last dream of my soul."',
+  '🌊 "you are the finest thing i have ever known."',
+  '🌸 "to be your friend was all i ever wanted; to be your lover was all i ever dreamed."',
+  '🦋 "i saw that you were perfect, and so i loved you."',
+  '💫 "in a sea of people, my eyes always search for you."',
+  '🍷 "you are the one i want to grow old with."',
+  '🌻 "i knew i loved you before i met you."',
+  '💖 "you make me want to be a better person."',
+  
+  // Sweet & Short
+  '😘 "you\'re my favorite place to go when my mind needs a vacation."',
+  '💗 "home is wherever i\'m with you."',
+  '💞 "you are my greatest adventure."',
+  '🥰 "every love story is beautiful, but ours is my favorite."',
+  '💓 "you are my happy place."',
+  '💘 "i still fall for you every day."',
+  '💌 "you make my heart smile."',
+  '💝 "you are my greatest treasure."',
+  '💍 "you are the reason i believe in love."',
+  '👑 "you make me feel like royalty."',
+  
+  // Intimate & Passionate
+  '🔥 "the way you love me sets my soul on fire."',
+  '💋 "your lips are the most dangerous weapon i\'ve ever known."',
+  '🫦 "every time i see you, i fall in love all over again."',
+  '🌙 "i want to be the one you think of when you look at the moon."',
+  '✨ "you light up my world like nobody else."',
+  '💎 "you are rare and precious, my diamond."',
+  '🍷 "intoxicated by your love."',
+  '😈 "you bring out the best and the wildest in me."',
+  '🫀 "my heart beats only for you."',
+  '🕯️ "you are my light in the darkness."',
+  
+  // Playful & Cute
+  '🐱 "i\'m totally catnip for you."',
+  '🐶 "you\'ve got me wagging my tail."',
+  '🐰 "i love you more than carrots (and that\'s a lot)."',
+  '🦊 "you are foxy and i\'m totally smitten."',
+  '🐼 "i\'m panda-monium for you."',
+  '🐨 "you\'re koala-ty love."',
+  '🦋 "you give me butterflies."',
+  '🌸 "you make my heart blossom."',
+  '🍪 "you\'re the sweetest thing."',
+  '🍦 "you\'re the sprinkles on my ice cream."',
+  
+  // Long Distance & Missing You
+  '📱 "i miss you even when you\'re right next to me."',
+  '🌙 "i close my eyes and see you everywhere."',
+  '⭐ "i\'ll be counting stars until you come back."',
+  '💫 "no matter the distance, my heart is always with you."',
+  '🌊 "my love for you stretches as far as the ocean."',
+  '☁️ "i\'d cross the sky just to be with you."',
+  '✈️ "distance means so little when someone means so much."',
+  '🌍 "you are worth every mile between us."',
+  '💌 "waiting for you is my favorite thing to do."',
+  '🕯️ "you are the candle in my window, guiding me home."',
+  
+  // Forever & Commitment
+  '💍 "i want to be with you until the last page."',
+  '👑 "you will always be my king/queen."',
+  '💎 "our love is unbreakable."',
+  '🌟 "forever is not long enough with you."',
+  '🌙 "i\'ll love you until the moon falls from the sky."',
+  '💫 "our love story is written in the stars."',
+  '❤️ "from this moment, and for all time."',
+  '💕 "together is my favorite place to be."',
+  '💞 "my soul knew you before i did."',
+  '🫶 "you are my always and forever."',
+  
+  // Movie & Literature Inspired
+  '🎬 "you had me at hello."',
+  '📖 "you are my greatest adventure."',
+  '🎭 "i wish i knew how to quit you."',
+  '🎪 "you\'re the one i want."',
+  '🎨 "you paint my world with color."',
+  '📝 "our story is my favorite book."',
+  '🎵 "you are the song that never ends."',
+  '🎸 "you make my heart sing."',
+  '🎹 "every love song reminds me of you."',
+  '💃 "dance with me, until the stars go out."',
+  
+  // Whimsical & Dreamy
+  '🌙 "dream of me tonight, and i\'ll dream of you."',
+  '✨ "i found you in a dream, and i never want to wake up."',
+  '🦄 "you are my magical unicorn."',
+  '🌈 "you are the rainbow after my storm."',
+  '🌸 "life with you is a fairytale."',
+  '🍭 "you make everything sweeter."',
+  '🎈 "you lift me up."',
+  '🎠 "let\'s run away together."',
+  '🌌 "you are my universe."',
+  '💫 "wish upon a star, and i\'ll be there."',
+  
+  // Thanksgiving & Gratitude
+  '🙏 "grateful for every moment with you."',
+  '💖 "thank you for being you."',
+  '💗 "i\'m so lucky to have you."',
+  '💓 "you are my greatest blessing."',
+  '💕 "thank you for loving me."',
+  '💞 "i appreciate you more than words can say."',
+  '💘 "you complete me."',
+  '💝 "you are my answered prayer."',
+  '🎁 "you are the greatest gift."',
+  '🌟 "you make life beautiful."',
+  
+  // New Year & New Beginnings
+  '🎆 "every day with you is a new beginning."',
+  '🎇 "let\'s make memories together."',
+  '🎉 "celebrating us."',
+  '🎊 "our love is worth celebrating."',
+  '🥂 "to us, forever and always."',
+  '🍾 "pop the champagne, it\'s us."',
+  '🎈 "our love keeps growing."',
+  '🎀 "you are the gift that keeps giving."',
+  '🎄 "you are my christmas miracle."',
+  '⛄ "you make my heart warm."',
+  
+  // Midnight & Late Night Thoughts
+  '🌙 "thinking of you under the same moon."',
+  '⭐ "you are the star i wish upon."',
+  '🌠 "made a wish, and it was you."',
+  '🕛 "midnight thoughts are all about you."',
+  '🌃 "city lights can\'t compare to your glow."',
+  '🌌 "the galaxy pales next to you."',
+  '🔮 "i see a future with you."',
+  '🕯️ "late night whispers."',
+  '💤 "dream of me, i\'ll dream of you."',
+  '🌙 "goodnight, my love."',
+  
+  // Sunrise & New Day
+  '🌅 "every sunrise reminds me of you."',
+  '🌄 "a new day to love you."',
+  '☀️ "you are my sunshine."',
+  '🌈 "you color my world."',
+  '🌻 "good morning, my sunflower."',
+  '🍳 "waking up next to you is paradise."',
+  '☕ "you are my morning coffee."',
+  '🥐 "you\'re the best part of my morning."',
+  '🌸 "rise and shine, my love."',
+  '💪 "together, we can conquer anything."',
+  
+  // Anniversary & Milestones
+  '🎂 "every year with you is a blessing."',
+  '🎈 "celebrating us today."',
+  '💍 "i\'d marry you all over again."',
+  '👰 "from the first day to forever."',
+  '🤵 "you still take my breath away."',
+  '💒 "our love story continues."',
+  '🍰 "sweet like our love."',
+  '🎁 "you are the best gift."',
+  '🏆 "you are my trophy."',
+  '🥇 "you are number one in my heart."',
+  
+  // Nature & Earth
+  '🌲 "our love grows stronger every day."',
+  '🌳 "deep roots, strong love."',
+  '🍃 "you sweep me off my feet."',
+  '🌊 "our love runs deep."',
+  '🏔️ "i\'d climb mountains for you."',
+  '🌋 "you make my heart erupt."',
+  '🍂 "falling for you more each day."',
+  '❄️ "you make my heart melt."',
+  '☃️ "let\'s build a snowman together."',
+  '🌈 "you are my pot of gold."',
+  
+  // Random Sweetness
+  '🍫 "you are sweeter than chocolate."',
+  '🍯 "you are my honey."',
+  '🧁 "you are the cherry on top."',
+  '🍒 "life is cherry with you."',
+  '🍑 "you are a-peach-iate you."',
+  '🍉 "you are the sweetest watermelon."',
+  '🍓 "berry in love with you."',
+  '🍊 "orange you glad i love you?"',
+  '🍋 "when life gives you lemons, make love."',
+  '🥑 "you are the avocado to my toast."'
+];
+document.getElementById('emojiPicker').innerHTML=EMOJIS.map(e=>`<button class="ep-btn" onclick="insertEmoji('${e}')">${e}</button>`).join('');
+
+// ═══ THEME ═══
+function toggleTheme(){
+  const l=document.body.classList.toggle('light');
+  localStorage.setItem('onlyus_theme',l?'light':'dark');
+  document.getElementById('themeSubLabel').textContent=l?'currently light':'currently dark';
+}
+(function(){if(localStorage.getItem('onlyus_theme')==='light')document.body.classList.add('light');})();
+
+// ═══ LOVE QUOTE ═══
+function refreshQuote(){
+  const q=QUOTES[Math.floor(Math.random()*QUOTES.length)];
+  document.getElementById('quoteBar').textContent=q;
+}
+
+// ═══ PUSH NOTIFICATIONS ═══
+async function requestNotifPermission(){
+  if(!('Notification' in window)){alert('Notifications not supported in this browser.');return;}
+  const perm=await Notification.requestPermission();
+  updateNotifLabel(perm);
+  if(perm==='granted'){alert('Notifications enabled! 🔔 You\'ll get a ping when she messages you.');}
+  else{alert('Notifications blocked. You can enable them in browser settings.');}
+}
+
+function updateNotifLabel(perm){
+  const perm2=perm||Notification.permission;
+  document.getElementById('notifStatusLabel').textContent=
+    perm2==='granted'?'✅ enabled':perm2==='denied'?'❌ blocked — allow in browser settings':'tap to enable';
+}
+
+function showInAppNotif(msg){
+  // In-app banner notification (always works, no permission needed)
+  const banner=document.getElementById('notifBanner');
+  document.getElementById('notifName').textContent=msg.sender;
+  document.getElementById('notifText').textContent=msg.text||`sent a ${msg.file_type||'file'}`;
+  // set avatar
+  const avatarEl=document.getElementById('notifAvatar');
+  const pa=localStorage.getItem('onlyus_pa_url');
+  avatarEl.innerHTML=pa?`<img src="${pa}" alt=""/>`:(msg.sender[0]?.toUpperCase()||'?');
+  banner.classList.add('show');
+  clearTimeout(notifTimer);
+  notifTimer=setTimeout(hideNotifBanner,4000);
+  // native notification if permitted
+  if(Notification.permission==='granted'&&document.hidden){
+    new Notification(`${msg.sender} 🖤`,{body:msg.text||'sent you something',icon:pa||''});
+  }
+}
+
+function hideNotifBanner(){document.getElementById('notifBanner').classList.remove('show');}
+
+// ═══ SHARED ASSETS (Supabase Storage) ═══
+async function uploadSharedAsset(file,key){
+  await sb.storage.from('chat-files').remove([key]);
+  const{error}=await sb.storage.from('chat-files').upload(key,file,{upsert:true,contentType:file.type});
+  if(error)throw error;
+  const{data:ud}=await sb.storage.from('chat-files').createSignedUrl(key,31536000);
+  return ud.signedUrl;
+}
+
+async function loadSharedAssets(){
+  try{
+    // Load shared background
+    const{data:bgData,error:bgErr}=await sb.storage.from('chat-files').createSignedUrl('settings/bg.jpg',31536000);
+    if(!bgErr&&bgData?.signedUrl){applyBg(bgData.signedUrl);updateBgPreview(bgData.signedUrl);}
+  }catch(e){}
+  // Load avatars by username
+  try{ await loadAvatarForUser(myUsername,'me'); }catch(e){}
+  // Try to load partner avatar if we know partner username
+  if(partnerUsername&&partnerUsername!=='—'){
+    try{ await loadAvatarForUser(partnerUsername,'partner'); }catch(e){}
+  }
+  // Also subscribe to partner avatar updates via presence
+  setTimeout(async()=>{
+    if(partnerUsername&&partnerUsername!=='—'){
+      try{ await loadAvatarForUser(partnerUsername,'partner'); }catch(e){}
+    }
+  },3000);
+}
+
+async function loadAvatarForUser(username,role){
+  const key=`settings/avatar-${username}.jpg`;
+  const{data,error}=await sb.storage.from('chat-files').createSignedUrl(key,31536000);
+  if(!error&&data?.signedUrl){
+    if(role==='me'){
+      applyMyAvatar(data.signedUrl);
+    } else {
+      applyPartnerAvatar(data.signedUrl);
+      localStorage.setItem('onlyus_pa_url',data.signedUrl);
+    }
+  }
+}
+
+async function setBgPhoto(input){
+  const file=input.files[0];if(!file)return;input.value='';
+  try{const url=await uploadSharedAsset(file,'settings/bg.jpg');applyBg(url);updateBgPreview(url);}
+  catch(e){alert('Upload failed: '+e.message);}
+}
+function applyBg(url){const el=document.getElementById('chatBg');if(url){el.style.backgroundImage=`url(${url})`;el.style.opacity='1';}else{el.style.backgroundImage='none';el.style.opacity='0';}}
+async function removeBg(){try{await sb.storage.from('chat-files').remove(['settings/bg.jpg']);}catch(e){}applyBg(null);document.getElementById('bgPreview').innerHTML='🖼️';}
+function updateBgPreview(url){document.getElementById('bgPreview').innerHTML=`<img src="${url}" alt="bg"/>`;}
+
+async function setPartnerAvatar(input){
+  const file=input.files[0];if(!file)return;input.value='';
+  try{
+    const key=partnerUsername&&partnerUsername!=='—'
+      ?`settings/avatar-${partnerUsername}.jpg`
+      :'settings/partner-avatar.jpg';
+    const url=await uploadSharedAsset(file,key);
+    applyPartnerAvatar(url);
+    localStorage.setItem('onlyus_pa_url',url);
+  }
+  catch(e){alert('Upload failed: '+e.message);}
+}
+function applyPartnerAvatar(url){
+  document.getElementById('partnerAvatar').innerHTML=`<img src="${url}" alt=""/>`;
+  document.querySelectorAll('.msg-avatar.her-av').forEach(el=>{el.innerHTML=`<img src="${url}" alt=""/>`;});
+  const p=document.getElementById('partnerAvatarPreview');if(p)p.innerHTML=`<img src="${url}" alt=""/>`;
+}
+
+async function setMyAvatar(input){
+  const file=input.files[0];if(!file)return;input.value='';
+  try{
+    const url=await uploadSharedAsset(file,`settings/avatar-${myUsername}.jpg`);
+    applyMyAvatar(url);
+    // Partner will auto-load it next time they open the app
+  }
+  catch(e){alert('Upload failed: '+e.message);}
+}
+function applyMyAvatar(url){
+  document.querySelectorAll('.msg-avatar:not(.her-av)').forEach(el=>{el.innerHTML=`<img src="${url}" alt=""/>`;});
+  const p=document.getElementById('myAvatarPreview');if(p)p.innerHTML=`<img src="${url}" alt=""/>`;
+}
+
+// ═══ GALLERY ═══
+function openGallery(){
+  document.getElementById('galleryPanel').classList.add('open');
+  buildGallery();
+}
+function closeGallery(){document.getElementById('galleryPanel').classList.remove('open');}
+
+function buildGallery(){
+  const grid=document.getElementById('galleryGrid');
+  const mediaMessages=galleryMessages.filter(m=>!m.deleted&&(m.file_type==='image'||m.file_type==='video'));
+  if(!mediaMessages.length){
+    grid.innerHTML='<div class="gallery-empty"><div style="font-size:36px">🖼️</div><div>no photos yet</div></div>';
+    return;
+  }
+  grid.innerHTML=mediaMessages.map(m=>{
+    if(m.file_type==='image')return`<div class="gallery-item" onclick="openLightbox(event,'image','${escHtml(m.file_url)}')"><img src="${escHtml(m.file_url)}" loading="lazy" alt=""/></div>`;
+    if(m.file_type==='video')return`<div class="gallery-item" onclick="openLightbox(event,'video','${escHtml(m.file_url)}')"><video src="${escHtml(m.file_url)}" preload="metadata" muted></video></div>`;
+    return'';
+  }).join('');
+}
+
+// ═══ SETTINGS ═══
+function openSettings(){document.getElementById('settingsPanel').classList.add('open');updateNotifLabel();}
+function closeSettings(){document.getElementById('settingsPanel').classList.remove('open');}
+function closeSettingsOutside(e){if(e.target===document.getElementById('settingsPanel'))closeSettings();}
+
+// ═══ SETUP ═══
+window.addEventListener('DOMContentLoaded',()=>{
+  refreshQuote();
+  const cfg=JSON.parse(localStorage.getItem('onlyus_cfg')||'null');
+  if(cfg?.url&&cfg?.key){
+    sb=window.supabase.createClient(cfg.url,cfg.key);
+    document.getElementById('sbUrl').value=cfg.url;
+    document.getElementById('sbKey').value=cfg.key;
+    sb.auth.getSession().then(({data})=>{
+      if(data.session){myEmail=data.session.user.email;showScreen('app');}
+      else showScreen('auth');
+    });
+  }
+});
+
+async function saveConfig(){
+  const url=document.getElementById('sbUrl').value.trim();
+  const key=document.getElementById('sbKey').value.trim();
+  const err=document.getElementById('setupErr');
+  const btn=document.querySelector('#setupScreen .primary-btn');
+  err.textContent='';
+  if(!url||!key)return err.textContent='please fill in both fields.';
+  btn.disabled=true;btn.textContent='checking...';
+  try{
+    sb=window.supabase.createClient(url,key);
+    const{error}=await sb.from('messages').select('id').limit(1);
+    if(error)throw error;
+    localStorage.setItem('onlyus_cfg',JSON.stringify({url,key}));
+    showScreen('auth');
+  }catch(e){err.textContent='failed: '+(e.message||'check url/key.');btn.disabled=false;btn.textContent='continue →';}
+}
+
+// ═══ AUTH ═══
+function toggleAuthMode(){
+  isSignUp=!isSignUp;
+  document.getElementById('authTitle').textContent=isSignUp?'create account 🖤':'welcome back 🖤';
+  document.getElementById('authSub').textContent=isSignUp?'set up your private space':'sign in to your space';
+  document.getElementById('authBtn').textContent=isSignUp?'create account 🖤':'sign in 🖤';
+  document.getElementById('switchLink').innerHTML=isSignUp?'have an account? <a onclick="toggleAuthMode()">sign in</a>':'no account? <a onclick="toggleAuthMode()">create one</a>';
+  document.getElementById('authErr').textContent='';
+}
+
+async function handleAuth(){
+  const email=document.getElementById('authEmail').value.trim();
+  const pass=document.getElementById('authPassword').value;
+  const errEl=document.getElementById('authErr');
+  const btn=document.getElementById('authBtn');
+  errEl.textContent='';
+  if(!email||!pass)return errEl.textContent='please enter email and password.';
+  if(pass.length<6)return errEl.textContent='password must be at least 6 characters.';
+  btn.disabled=true;btn.textContent=isSignUp?'creating...':'signing in...';
+  try{
+    const r=isSignUp?await sb.auth.signUp({email,password:pass}):await sb.auth.signInWithPassword({email,password:pass});
+    if(r.error)throw r.error;
+    myEmail=email;showScreen('app');
+  }catch(e){errEl.textContent=friendlyError(e.message);btn.disabled=false;btn.textContent=isSignUp?'create account 🖤':'sign in 🖤';}
+}
+
+function friendlyError(m){
+  if(!m)return'something went wrong.';
+  if(m.includes('Invalid login'))return'wrong email or password.';
+  if(m.includes('already registered'))return'email exists — sign in instead.';
+  if(m.includes('Email not confirmed'))return'confirm your email first.';
+  if(m.includes('rate limit'))return'too many attempts — wait a moment.';
+  return m.toLowerCase();
+}
+
+async function logout(){
+  if(!confirm('sign out?'))return;
+  // Save last seen before logout
+  try{ await saveLastSeen(myUsername); }catch(e){}
+  await sb.auth.signOut();
+  renderedIds.clear();editingId=null;galleryMessages=[];
+  document.getElementById('messages').innerHTML='<div class="empty-state" id="emptyState"><div class="big-icon">🖤</div><p>say the first word...</p></div>';
+  document.getElementById('app').style.display='none';
+  showScreen('auth');
+}
+
+function showScreen(w){
+  document.getElementById('setupScreen').classList.toggle('hidden',w!=='setup');
+  document.getElementById('authScreen').classList.toggle('hidden',w!=='auth');
+  document.getElementById('app').style.display=w==='app'?'flex':'none';
+  if(w==='app')initApp();
+}
+
+// ═══ INIT ═══
+async function initApp(){
+  myUsername=myEmail.split('@')[0].toLowerCase();
+  document.getElementById('myBadge').textContent=myUsername;
+  document.getElementById('msgInput').disabled=false;
+  document.getElementById('sendBtn').disabled=false;
+  refreshQuote();
+  await loadSharedAssets();
+  await loadMessages();
+  subscribeRealtime();
+  subscribeTyping();
+  subscribePresence();
+  updateNotifLabel();
+  // Update last_seen every 2 minutes while active
+  setInterval(()=>saveLastSeen(myUsername), 2*60*1000);
+}
+
+// ═══ MESSAGES ═══
+async function loadMessages(){
+  const{data,error}=await sb.from('messages').select('*').order('created_at',{ascending:true}).limit(300);
+  if(error){console.error(error);return;}
+  if(data&&data.length){
+    document.getElementById('emptyState')?.remove();
+    galleryMessages=data.filter(m=>m.file_type==='image'||m.file_type==='video');
+    let prevDate='';
+    data.forEach((m,i)=>{
+      const d=new Date(m.created_at).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});
+      if(d!==prevDate){addDateChip(d);prevDate=d;}
+      renderMessage(m,false,data[i+1]);
+    });
+    scrollBottom();
+    markAllRead(data);
+  }
+}
+
+function addDateChip(label){
+  const c=document.getElementById('messages');
+  const chip=document.createElement('div');
+  chip.className='date-chip';
+  chip.innerHTML=`<span>${label}</span>`;
+  c.appendChild(chip);
+}
+
+function subscribeRealtime(){
+  sb.channel('public:messages')
+    .on('postgres_changes',{event:'*',schema:'public',table:'messages'},(payload)=>{
+      if(payload.eventType==='INSERT'&&!renderedIds.has(payload.new.id)){
+        document.getElementById('emptyState')?.remove();
+        const container=document.getElementById('messages');
+        const lastChip=container.querySelector('.date-chip:last-of-type span');
+        const d=new Date(payload.new.created_at).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});
+        if(!lastChip||lastChip.textContent!==d)addDateChip(d);
+        renderMessage(payload.new,true,null);
+        scrollBottom();
+        if(payload.new.sender!==myUsername){
+          markRead(payload.new.id);
+          showInAppNotif(payload.new);
+        }
+        if(payload.new.file_type==='image'||payload.new.file_type==='video'){
+          galleryMessages.push(payload.new);
+        }
+      }
+      if(payload.eventType==='UPDATE'){
+        refreshMessage(payload.new);
+        // update gallery if needed
+        const idx=galleryMessages.findIndex(m=>m.id===payload.new.id);
+        if(idx>=0)galleryMessages[idx]=payload.new;
+      }
+    })
+    .subscribe(s=>document.getElementById('connBanner').classList.toggle('visible',s!=='SUBSCRIBED'));
+}
+
+// ═══ SEND / EDIT ═══
+function handleSend(){editingId?saveEdit():sendMessage();}
+
+async function sendMessage(){
+  const input=document.getElementById('msgInput');
+  const text=input.value.trim();if(!text)return;
+  input.value='';input.style.height='auto';
+  await sb.from('messages').insert({sender:myUsername,text,read_by:[],edited:false,deleted:false});
+  if(/[🖤💋😘❤🫶🌹]/.test(text))floatHeart();
+}
+
+function startEdit(id,currentText){
+  editingId=id;
+  const input=document.getElementById('msgInput');
+  input.value=currentText;input.focus();
+  input.style.height='auto';
+  input.style.height=Math.min(input.scrollHeight,100)+'px';
+  document.getElementById('editBar').classList.add('visible');
+  document.getElementById('sendBtn').textContent='✓';
+}
+
+function cancelEdit(){
+  editingId=null;
+  document.getElementById('msgInput').value='';
+  document.getElementById('msgInput').style.height='auto';
+  document.getElementById('editBar').classList.remove('visible');
+  document.getElementById('sendBtn').textContent='➤';
+}
+
+async function saveEdit(){
+  const text=document.getElementById('msgInput').value.trim();
+  if(!text){cancelEdit();return;}
+  const id=editingId;cancelEdit();
+  await sb.from('messages').update({text,edited:true}).eq('id',id).eq('sender',myUsername);
+  const b=document.querySelector(`.msg-row[data-id="${id}"] .bubble`);
+  if(b){b.classList.remove('edited-flash');void b.offsetWidth;b.classList.add('edited-flash');}
+}
+
+// ── DELETE — anyone can delete any message (removes for both) ──
+async function deleteMessage(id){
+  if(!confirm('delete this message for both of you?'))return;
+  const row=document.querySelector(`.msg-row[data-id="${id}"]`);
+  if(row){row.classList.add('deleting');setTimeout(()=>row.remove(),220);}
+  await sb.from('messages').update({deleted:true,text:null,file_url:null}).eq('id',id);
+}
+
+async function clearAllChat() {
+  if (!confirm('⚠️ WARNING: This will delete ALL messages for both you and your partner. This action cannot be undone. Are you absolutely sure?')) {
+    return;
+  }
+  
+  if (!confirm('Type "DELETE ALL" to confirm:') === true) {
+    const userInput = prompt('Type "DELETE ALL" to confirm permanent deletion:');
+    if (userInput !== 'DELETE ALL') {
+      alert('Cancelled - incorrect confirmation text');
+      return;
+    }
+  }
+  
+  const btn = event.target;
+  const originalText = btn.textContent;
+  btn.textContent = 'deleting...';
+  btn.disabled = true;
+  
+  try {
+    // Delete all messages from database
+    const { error } = await sb.from('messages')
+      .update({ deleted: true, text: null, file_url: null })
+      .neq('id', 0); // Updates all rows
+    
+    if (error) throw error;
+    
+    // Clear UI
+    const container = document.getElementById('messages');
+    container.innerHTML = '<div class="empty-state" id="emptyState"><div class="big-icon">🖤</div><p>chat cleared... start fresh 🖤</p></div>';
+    renderedIds.clear();
+    galleryMessages = [];
+    
+    showTempMessage('All messages have been cleared');
+    closeSettings();
+    
+  } catch (error) {
+    console.error('Clear all error:', error);
+    alert('Failed to clear chat: ' + error.message);
+  } finally {
+    btn.textContent = originalText;
+    btn.disabled = false;
+  }
+}
+
+// ═══ READ RECEIPTS ═══
+async function markRead(msgId){
+  const{data}=await sb.from('messages').select('read_by').eq('id',msgId).single();
+  const rb=data?.read_by||[];
+  if(!rb.includes(myUsername))
+    await sb.from('messages').update({read_by:[...rb,myUsername]}).eq('id',msgId);
+}
+async function markAllRead(messages){
+  const unread=messages.filter(m=>m.sender!==myUsername&&!(m.read_by||[]).includes(myUsername));
+  for(const m of unread)await markRead(m.id);
+}
+
+//// ═══ RENDER ═══
+function renderMessage(msg,animate,nextMsg){
+  if(renderedIds.has(msg.id))return;
+  renderedIds.add(msg.id);
+  if(msg.deleted)return;
+
+  const isMe=msg.sender===myUsername;
+  if(!isMe&&msg.sender){
+    const wasUnknown=partnerUsername==='—';
+    partnerUsername=msg.sender;
+    document.getElementById('partnerNameEl').textContent=msg.sender;
+    document.getElementById('typingText').textContent=msg.sender+' is typing...';
+    if(wasUnknown){
+      // Load partner avatar now that we know their username
+      loadAvatarForUser(msg.sender,'partner').catch(()=>{});
+    }
+  }
+
+  const container=document.getElementById('messages');
+  const msgTime=new Date(msg.created_at);
+  const timeStr=msgTime.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const nextIsSame=nextMsg&&nextMsg.sender===msg.sender&&(new Date(nextMsg.created_at)-msgTime)<120000;
+
+  const row=document.createElement('div');
+  row.className=`msg-row ${isMe?'me':'her'}`;
+  row.dataset.id=msg.id;
+  if(!animate)row.style.animation='none';
+
+  const isRead=(msg.read_by||[]).some(u=>u!==myUsername);
+  const tickClass=isRead?'read':'sent';
+  const editedLabel=msg.edited?'<span class="edited-label">edited</span>':'';
+
+  // 🆕 NEW: Edit button only for own text messages; Reply button for ALL messages
+  const canEdit=isMe&&msg.text&&!msg.file_url;
+  const actionBtns=`<div class="msg-actions">
+    <button class="msg-action-btn" onclick="startReply(${msg.id})" title="reply">💬</button>
+    ${canEdit?`<button class="msg-action-btn" onclick="startEdit(${msg.id},${JSON.stringify(msg.text||'')})" title="edit">✏️</button>`:''}
+    <button class="msg-action-btn" onclick="forwardById(${msg.id})" title="forward">↪️</button>
+    <button class="msg-action-btn del" onclick="deleteMessage(${msg.id})" title="delete">🗑️</button>
+  </div>`;
+
+  const pa=localStorage.getItem('onlyus_pa_url');
+  const avatarContent=(!isMe&&pa)?`<img src="${pa}" alt=""/>`:msg.sender[0].toUpperCase();
+  const avatarHidden=nextIsSame?'hidden':'';
+  const bubbleContent=buildBubbleContent(msg,timeStr,editedLabel,isMe,isRead,tickClass);
+
+  row.innerHTML=`
+    <div class="msg-avatar ${isMe?'':'her-av'} ${avatarHidden}">${isMe?myUsername[0].toUpperCase():avatarContent}</div>
+    <div class="bubble-group">
+      <div class="bubble-wrap">
+        ${actionBtns}
+        <div class="bubble" id="bubble-${msg.id}" onclick="openReactions(event,${msg.id})">${bubbleContent}</div>
+      </div>
+      <div class="reactions" id="rxn-${msg.id}"></div>
+    </div>`;
+
+  container.appendChild(row);
+  if(msg.reactions&&Object.keys(msg.reactions).length)refreshReactionBadges(msg);
+}
+
+// 🆕 NEW: Updated buildBubbleContent with reply preview support
+function buildBubbleContent(msg,timeStr,editedLabel,isMe,isRead,tickClass){
+  const timeMeta=`<span class="bubble-time">${editedLabel}${timeStr}${isMe?`<span class="ticks ${tickClass}">✓✓</span>`:''}</span>`;
+  if(msg.deleted)return`<span style="opacity:.35;font-style:italic;font-size:12px">🗑 deleted</span>${timeMeta}`;
+  
+  // 🆕 NEW: Build reply preview if exists
+  let replyHtml = '';
+  if (msg.reply_to) {
+    try {
+      const reply = typeof msg.reply_to === 'string' ? JSON.parse(msg.reply_to) : msg.reply_to;
+      if (reply) {
+        let replyText = '';
+        if (reply.text) {
+          replyText = reply.text.substring(0, 80);
+          if (reply.text.length > 80) replyText += '...';
+        } else if (reply.file_type === 'image') {
+          replyText = '🖼️ Photo';
+        } else if (reply.file_type === 'video') {
+          replyText = '🎥 Video';
+        } else if (reply.file_type === 'voice') {
+          replyText = '🎙️ Voice message';
+        } else if (reply.file_type === 'doc') {
+          replyText = `📄 ${reply.file_name || 'Document'}`;
+        }
+        
+        replyHtml = `
+          <div class="reply-preview" onclick="scrollToMessage(${reply.id})">
+            <span class="reply-sender">${reply.sender === myUsername ? 'you' : reply.sender}</span>
+            <div class="reply-content">${escapeHtml(replyText)}</div>
+          </div>
+        `;
+      }
+    } catch(e) {
+      console.error('Failed to parse reply:', e);
+    }
+  }
+  
+  // Main message content
+  let mainContent = '';
+  
+  if(msg.text&&!msg.file_url){
+    const isForwarded=msg.text.startsWith('↪️ ');
+    if(isForwarded){
+      setTimeout(()=>{
+        const b=document.getElementById('bubble-'+msg.id);
+        if(b) b.classList.add(isMe?'forwarded-me':'forwarded-her');
+      },10);
+      const cleanText=msg.text.replace('↪️ ','').trim();
+      mainContent = `<span class="fwd-label">↪️ forwarded</span>${escapeHtml(cleanText)}`;
+    } else {
+      mainContent = escapeHtml(msg.text);
+    }
+  }
+  else if(msg.file_type==='image'){
+    mainContent = `<img class="img-preview" src="${escapeHtml(msg.file_url)}" loading="lazy" onclick="openLightbox(event,'image','${escapeHtml(msg.file_url)}')" alt=""/>`;
+  }
+  else if(msg.file_type==='video'){
+    mainContent = `<video class="video-preview" src="${escapeHtml(msg.file_url)}" controls playsinline preload="metadata"></video>`;
+  }
+  else if(msg.file_type==='voice'){
+    const bars=Array.from({length:20},()=>`<span style="height:${8+Math.floor(Math.random()*18)}px"></span>`).join('');
+    mainContent = `<div class="voice-bubble"><button class="play-btn" onclick="toggleVoice(event,'${escapeHtml(msg.file_url)}',this)">▶</button><div class="voice-wave">${bars}</div><span class="voice-dur" id="dur-${msg.id}">0:00</span></div>`;
+  }
+  else if(msg.file_type==='doc'){
+    const size=msg.file_size?formatSize(msg.file_size):'';
+    mainContent = `<div class="doc-bubble"><div class="doc-icon">${docIcon(msg.file_name||'')}</div><div class="doc-info"><div class="doc-name">${escapeHtml(msg.file_name||'file')}</div><div class="doc-size">${size}</div></div><a class="doc-dl" href="${escapeHtml(msg.file_url)}" download="${escapeHtml(msg.file_name||'file')}" target="_blank" onclick="event.stopPropagation()">↓</a></div>`;
+  }
+  else {
+    mainContent = escapeHtml(msg.text||'');
+  }
+  
+  // 🆕 NEW: Combine reply preview with main content
+  return `${replyHtml}${mainContent}${timeMeta}`;
+}
+
+function refreshMessage(msg){
+  const row=document.querySelector(`.msg-row[data-id="${msg.id}"]`);
+  if(msg.deleted){if(row){row.classList.add('deleting');setTimeout(()=>row.remove(),220);}return;}
+  if(!row)return;
+  const isMe=msg.sender===myUsername;
+  const isRead=(msg.read_by||[]).some(u=>u!==myUsername);
+  const tickClass=isRead?'read':'sent';
+  const editedLabel=msg.edited?'<span class="edited-label">edited</span>':'';
+  const timeStr=new Date(msg.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const bubbleEl=document.getElementById('bubble-'+msg.id);
+  if(bubbleEl)bubbleEl.innerHTML=buildBubbleContent(msg,timeStr,editedLabel,isMe,isRead,tickClass);
+  refreshReactionBadges(msg);
+}
+
+// 🆕 NEW: Helper function for escaping HTML
+function escapeHtml(str) {
+  if(!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+// ═══ FILE UPLOAD ═══
+function triggerFile(type){closeAttach();document.getElementById({image:'fileImage',video:'fileVideo',doc:'fileDoc'}[type]).click();}
+
+async function uploadFile(input,type){
+  const file=input.files[0];if(!file)return;input.value='';
+  const maxMB={image:20,video:100,doc:50,voice:20};
+  if(file.size>maxMB[type]*1024*1024){alert(`Max ${maxMB[type]}MB for ${type}s.`);return;}
+  const pId='prog-'+Date.now();
+  const container=document.getElementById('messages');
+  document.getElementById('emptyState')?.remove();
+  const pr=document.createElement('div');
+  pr.id=pId;pr.className='msg-row me';
+  pr.innerHTML=`<div class="msg-avatar">${myUsername[0].toUpperCase()}</div><div class="bubble-group" style="max-width:72%"><div class="upload-progress"><span>${fileEmoji(type,file.name)} uploading...</span><div class="progress-bar-wrap"><div class="progress-bar" id="bar-${pId}"></div></div></div></div>`;
+  container.appendChild(pr);scrollBottom();
+  const ext=file.name.split('.').pop();
+  const path=`${myUsername}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+  try{
+    const cfg=JSON.parse(localStorage.getItem('onlyus_cfg'));
+    const{data:{session}}=await sb.auth.getSession();
+    await new Promise((res,rej)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open('POST',`${cfg.url}/storage/v1/object/chat-files/${path}`);
+      xhr.setRequestHeader('Authorization',`Bearer ${session.access_token}`);
+      xhr.upload.onprogress=e=>{if(e.lengthComputable){const b=document.getElementById('bar-'+pId);if(b)b.style.width=Math.round(e.loaded/e.total*100)+'%';}};
+      xhr.onload=()=>xhr.status<300?res():rej(new Error(xhr.statusText));
+      xhr.onerror=()=>rej(new Error('Network error'));
+      xhr.send(file);
+    });
+    const{data:ud,error:ue}=await sb.storage.from('chat-files').createSignedUrl(path,31536000);
+    if(ue)throw ue;
+    document.getElementById(pId)?.remove();
+    await sb.from('messages').insert({sender:myUsername,file_url:ud.signedUrl,file_type:type,file_name:file.name,file_size:file.size,read_by:[],edited:false,deleted:false});
+  }catch(e){document.getElementById(pId)?.remove();alert('Upload failed: '+e.message);}
+}
+
+// ═══ VOICE ═══
+async function startRecording(e){
+  if(e)e.preventDefault();if(isRecording)return;
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    audioChunks=[];
+    mediaRecorder=new MediaRecorder(stream,{mimeType:MediaRecorder.isTypeSupported('audio/webm')?'audio/webm':'audio/ogg'});
+    mediaRecorder.ondataavailable=e=>audioChunks.push(e.data);
+    mediaRecorder.start();isRecording=true;
+    document.getElementById('recordBtn').classList.add('recording');
+  }catch{alert('Microphone access denied.');}
+}
+async function stopRecording(e){
+  if(e)e.preventDefault();if(!isRecording||!mediaRecorder)return;
+  isRecording=false;
+  document.getElementById('recordBtn').classList.remove('recording');
+  mediaRecorder.stop();mediaRecorder.stream.getTracks().forEach(t=>t.stop());
+  mediaRecorder.onstop=async()=>{
+    const mime=mediaRecorder.mimeType||'audio/webm';
+    const blob=new Blob(audioChunks,{type:mime});
+    if(blob.size<500)return;
+    const ext=mime.includes('ogg')?'ogg':'webm';
+    await uploadFile({files:[new File([blob],`voice-${Date.now()}.${ext}`,{type:mime})],value:''},'voice');
+  };
+}
+
+function toggleVoice(e,url,btn){
+  e.stopPropagation();
+  if(voicePlayers[url]){const a=voicePlayers[url];if(a.paused){a.play();btn.textContent='⏸';}else{a.pause();btn.textContent='▶';}return;}
+  const audio=new Audio(url);voicePlayers[url]=audio;
+  audio.play();btn.textContent='⏸';
+  audio.onended=()=>{btn.textContent='▶';};
+  const dur=btn.closest('.voice-bubble')?.querySelector('.voice-dur');
+  audio.ontimeupdate=()=>{if(dur)dur.textContent=fmtTime(audio.currentTime);};
+  audio.onloadedmetadata=()=>{if(dur&&isFinite(audio.duration))dur.textContent=fmtTime(audio.duration);};
+}
+function fmtTime(s){return`${Math.floor(s/60)}:${Math.floor(s%60).toString().padStart(2,'0')}`;}
+
+// ═══ REACTIONS ═══
+function refreshReactionBadges(msg){
+  const el=document.getElementById('rxn-'+msg.id);if(!el)return;
+  el.innerHTML=Object.entries(msg.reactions||{}).filter(([,c])=>c>0).map(([e,c])=>`<div class="reaction-badge" onclick="addReaction('${e}',${msg.id})">${e}<span>${c}</span></div>`).join('');
+}
+function openReactions(ev,id){
+  activeReactionId=id;
+  const p=document.getElementById('reactionPopup');
+  p.style.left=Math.min(ev.clientX-80,window.innerWidth-230)+'px';
+  p.style.top=(ev.clientY-52)+'px';
+  p.classList.add('open');
+  setTimeout(()=>document.addEventListener('click',closeReactionPopup,{once:true}),10);
+}
+function closeReactionPopup(){document.getElementById('reactionPopup').classList.remove('open');activeReactionId=null;}
+async function submitReaction(e){if(!activeReactionId)return;await addReaction(e,activeReactionId);closeReactionPopup();}
+async function addReaction(emoji,id){
+  const{data}=await sb.from('messages').select('reactions').eq('id',id).single();
+  const r=data?.reactions||{};r[emoji]=(r[emoji]||0)+1;
+  await sb.from('messages').update({reactions:r}).eq('id',id);
+}
+
+// ═══ TYPING + PRESENCE ═══
+function subscribeTyping(){
+  typingChannel=sb.channel('typing-room');
+  typingChannel.on('broadcast',{event:'typing'},({payload})=>{
+    if(payload.user!==myUsername){
+      document.getElementById('typingBar').classList.add('visible');
+      clearTimeout(typingHideTimer);
+      typingHideTimer=setTimeout(()=>document.getElementById('typingBar').classList.remove('visible'),3000);
+    }
+  }).subscribe();
+}
+function broadcastTyping(){typingChannel?.send({type:'broadcast',event:'typing',payload:{user:myUsername}});}
+
+function subscribePresence(){
+  const pc=sb.channel('presence-room',{config:{presence:{key:myUsername}}});
+  pc.on('presence',{event:'sync'},()=>{
+    const state=pc.presenceState();
+    const others=Object.keys(state).filter(k=>k!==myUsername);
+    const online=others.length>0;
+    document.getElementById('onlineDot').className='online-dot'+(online?'':' offline');
+    document.getElementById('statusText').className='header-status'+(online?' online':'');
+    if(online){
+      document.getElementById('statusText').textContent='online now';
+    } else {
+      // Show real last seen time
+      loadPartnerLastSeen();
+    }
+    if(online&&partnerUsername==='—'){
+      partnerUsername=others[0];
+      document.getElementById('partnerNameEl').textContent=others[0];
+      // Load partner avatar now that we know their username
+      loadAvatarForUser(others[0],'partner').catch(()=>{});
+    }
+  })
+  .on('presence',{event:'leave'},async()=>{
+    // Save last seen when partner leaves
+    if(partnerUsername&&partnerUsername!=='—'){
+      await saveLastSeen(partnerUsername);
+    }
+    loadPartnerLastSeen();
+  })
+  .subscribe(async s=>{
+    if(s==='SUBSCRIBED'){
+      await pc.track({online_at:new Date().toISOString()});
+      // Save our last seen on page load
+      await saveLastSeen(myUsername);
+    }
+  });
+}
+
+async function saveLastSeen(username){
+  try{
+    const{data:existing}=await sb.from('presence').select('username').eq('username',username).single();
+    if(existing){
+      await sb.from('presence').update({last_seen:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('username',username);
+    } else {
+      await sb.from('presence').insert({username,last_seen:new Date().toISOString()});
+    }
+  }catch(e){console.log('last seen save failed:',e);}
+}
+
+async function loadPartnerLastSeen(){
+  if(!partnerUsername||partnerUsername==='—'){
+    document.getElementById('statusText').textContent='last seen recently';
+    return;
+  }
+  try{
+    const{data}=await sb.from('presence').select('last_seen').eq('username',partnerUsername).single();
+    if(data?.last_seen){
+      document.getElementById('statusText').textContent=formatLastSeen(data.last_seen);
+    } else {
+      document.getElementById('statusText').textContent='last seen recently';
+    }
+  }catch(e){
+    document.getElementById('statusText').textContent='last seen recently';
+  }
+}
+
+function formatLastSeen(ts){
+  const now=new Date();
+  const seen=new Date(ts);
+  const diff=now-seen;
+  const mins=Math.floor(diff/60000);
+  const hours=Math.floor(diff/3600000);
+  const days=Math.floor(diff/86400000);
+  const timeStr=seen.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  if(mins<1) return'last seen just now';
+  if(mins<60) return`last seen ${mins}m ago`;
+  if(hours<2) return`last seen ${hours}h ago`;
+  if(days===0) return`last seen today at ${timeStr}`;
+  if(days===1) return`last seen yesterday at ${timeStr}`;
+  if(days<7) return`last seen ${days} days ago`;
+  return`last seen on ${seen.toLocaleDateString([],{month:'short',day:'numeric'})}`;
+}
+
+// ═══ LIGHTBOX ═══
+function openLightbox(e,type,url){
+  e.stopPropagation();
+  document.getElementById('lightboxContent').innerHTML=type==='image'?`<img src="${escHtml(url)}" alt=""/>`:
+    `<video src="${escHtml(url)}" controls autoplay style="max-width:92vw;max-height:88vh;border-radius:12px"></video>`;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox(){document.getElementById('lightbox').classList.remove('open');document.getElementById('lightboxContent').innerHTML='';}
+
+// ═══ EMOJI + ATTACH ═══
+function toggleEmoji(){closeAttach();document.getElementById('emojiPicker').classList.toggle('open');document.getElementById('emojiToggle').classList.toggle('active');}
+function toggleAttach(){document.getElementById('emojiPicker').classList.remove('open');document.getElementById('emojiToggle').classList.remove('active');document.getElementById('attachMenu').classList.toggle('open');document.getElementById('attachToggle').classList.toggle('active');}
+function closeAttach(){document.getElementById('attachMenu').classList.remove('open');document.getElementById('attachToggle').classList.remove('active');}
+function insertEmoji(e){const i=document.getElementById('msgInput');i.value+=e;i.focus();document.getElementById('emojiPicker').classList.remove('open');document.getElementById('emojiToggle').classList.remove('active');}
+document.addEventListener('click',e=>{
+  const ep=document.getElementById('emojiPicker'),et=document.getElementById('emojiToggle');
+  const am=document.getElementById('attachMenu'),at=document.getElementById('attachToggle');
+  if(!ep.contains(e.target)&&e.target!==et){ep.classList.remove('open');et.classList.remove('active');}
+  if(!am.contains(e.target)&&e.target!==at){am.classList.remove('open');at.classList.remove('active');}
+});
+
+// ═══ INPUT ═══
+document.getElementById('msgInput').addEventListener('input',function(){
+  this.style.height='auto';this.style.height=Math.min(this.scrollHeight,100)+'px';
+  broadcastTyping();
+});
+document.getElementById('msgInput').addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleSend();}
+  if(e.key==='Escape'&&editingId)cancelEdit();
+});
+
+// ═══ FORWARD / RESHARE ═══
+let forwardMsg = null;
+
+function forwardById(id){
+  // Find message data from Supabase realtime cache
+  sb.from('messages').select('*').eq('id',id).single().then(({data})=>{
+    if(data) forwardMessage(data);
+    else alert('Could not load message data');
+  });
+}
+
+function forwardMessage(msgData){
+  try{
+    forwardMsg = msgData;
+    const preview = document.getElementById('forwardPreview');
+    if(forwardMsg.text){
+      preview.textContent = '💬 ' + forwardMsg.text.substring(0,100) + (forwardMsg.text.length>100?'...':'');
+    } else if(forwardMsg.file_type==='image'){
+      preview.textContent = '🖼️ Image';
+    } else if(forwardMsg.file_type==='video'){
+      preview.textContent = '🎥 Video';
+    } else if(forwardMsg.file_type==='voice'){
+      preview.textContent = '🎙️ Voice message';
+    } else if(forwardMsg.file_type==='doc'){
+      preview.textContent = '📄 ' + (forwardMsg.file_name||'Document');
+    } else {
+      preview.textContent = '📨 Message';
+    }
+    document.getElementById('forwardModal').classList.add('open');
+    setTimeout(()=>document.getElementById('forwardCaption').focus(),300);
+  }catch(e){console.error('Forward error:',e);}
+}
+
+async function sendForward(){
+  if(!forwardMsg) return;
+  const caption = document.getElementById('forwardCaption').value.trim();
+  const btn = document.querySelector('.forward-btn.send');
+  btn.disabled=true; btn.textContent='sending...';
+  try{
+    // If it has text, forward as text (with optional caption)
+    if(forwardMsg.text && !forwardMsg.file_url){
+      const fwdText = caption
+        ? `↪️ ${forwardMsg.text}
+
+${caption}`
+        : `↪️ ${forwardMsg.text}`;
+      await sb.from('messages').insert({
+        sender:myUsername,
+        text:fwdText,
+        read_by:[],edited:false,deleted:false
+      });
+    }
+    // If it has a file, forward the file URL
+    else if(forwardMsg.file_url){
+      await sb.from('messages').insert({
+        sender:myUsername,
+        text:caption||null,
+        file_url:forwardMsg.file_url,
+        file_type:forwardMsg.file_type,
+        file_name:forwardMsg.file_name,
+        file_size:forwardMsg.file_size,
+        read_by:[],edited:false,deleted:false
+      });
+      // If there's a caption, send it as a separate text message
+      if(caption){
+        await sb.from('messages').insert({
+          sender:myUsername,
+          text:'↪️ ' + caption,
+          read_by:[],edited:false,deleted:false
+        });
+      }
+    }
+    closeForward();
+    scrollBottom();
+  }catch(e){
+    alert('Failed to reshare: '+e.message);
+  }
+  btn.disabled=false; btn.textContent='↪️ reshare';
+}
+
+function closeForward(){
+  document.getElementById('forwardModal').classList.remove('open');
+  forwardMsg=null;
+}
+
+function closeForwardOutside(e){
+  if(e.target===document.getElementById('forwardModal')) closeForward();
+}
+
+// ═══ UTILS ═══
+function scrollBottom(){const el=document.getElementById('messages');el.scrollTop=el.scrollHeight;}
+
+// Save last seen when tab closes
+window.addEventListener('beforeunload',()=>{
+  if(myUsername){
+    // Use sendBeacon for reliable last-seen on tab close
+    const cfg=JSON.parse(localStorage.getItem('onlyus_cfg')||'null');
+    if(cfg?.url&&cfg?.key){
+      const url=`${cfg.url}/rest/v1/presence?username=eq.${myUsername}`;
+      const body=JSON.stringify({last_seen:new Date().toISOString()});
+      navigator.sendBeacon(url,new Blob([body],{type:'application/json'}));
+    }
+  }
+});
+function floatHeart(){const el=document.createElement('div');el.className='float-heart';el.textContent=['🖤','💋','✨','🌙'][Math.floor(Math.random()*4)];el.style.left=(20+Math.random()*60)+'%';el.style.bottom='70px';document.body.appendChild(el);setTimeout(()=>el.remove(),1500);}
+function escHtml(t){if(!t)return'';return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function formatSize(b){if(b<1024)return b+'B';if(b<1048576)return(b/1024).toFixed(1)+'KB';return(b/1048576).toFixed(1)+'MB';}
+function fileEmoji(t,n=''){if(t==='image')return'🖼️';if(t==='video')return'🎥';if(t==='voice')return'🎙️';return docIcon(n);}
+function docIcon(n=''){const e=n.split('.').pop().toLowerCase();if(e==='pdf')return'📕';if(['doc','docx'].includes(e))return'📝';if(['xls','xlsx'].includes(e))return'📊';if(['ppt','pptx'].includes(e))return'📋';if(['zip','rar'].includes(e))return'📦';return'📄';}
+</script>
+<script>
+// Register Service Worker for PWA
+if('serviceWorker' in navigator){
+  window.addEventListener('load', async () => {
+    try{
+      const reg = await navigator.serviceWorker.register('sw.js');
+      console.log('SW registered:', reg.scope);
+    }catch(e){
+      console.log('SW registration failed:', e);
+    }
+  });
+}
+
+// Handle "Add to Home Screen" prompt
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Show install button if not already installed
+  showInstallBanner();
+});
+
+function showInstallBanner(){
+  // Only show if not already installed
+  if(window.matchMedia('(display-mode: standalone)').matches) return;
+  const banner = document.createElement('div');
+  banner.id = 'installBanner';
+  banner.style.cssText = `
+    position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+    background:rgba(201,169,110,0.95);color:#0a0a0c;
+    padding:10px 20px;border-radius:20px;font-family:'DM Mono',monospace;
+    font-size:11px;letter-spacing:.08em;cursor:pointer;z-index:999;
+    box-shadow:0 8px 24px rgba(0,0,0,0.5);display:flex;align-items:center;gap:8px;
+    animation:fadeUp .3s ease both;
+  `;
+  banner.innerHTML = '📲 add to home screen';
+  banner.onclick = async () => {
+    if(deferredPrompt){
+      deferredPrompt.prompt();
+      const {outcome} = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+    }
+    banner.remove();
+  };
+  document.body.appendChild(banner);
+  setTimeout(() => banner.remove(), 8000);
+}
+
+// Hide banner if already installed
+window.addEventListener('appinstalled', () => {
+  document.getElementById('installBanner')?.remove();
+  console.log('PWA installed!');
+});
+</script>
+</body>
+</html>
